@@ -43,6 +43,8 @@
 #   fclvd = -lambdaB/max(|lambdaT|,|lambdaP|), positive for tension-dominated CLVD
 #   (opposite sign to versions 1.8.1 - 1.9.1, which used the definition of Giardini, 1984)
 # New parameter Gamma: CLVD index of Kagan and Knopoff (1985), computed from the deviatoric eigenvalues
+# version 1.11
+# moment: eigenvalues and eigenvectors with linalg.eigh (symmetric tensor), real with any NumPy version
 from numpy import diff, zeros, asarray, sin, cos, sqrt, dot, deg2rad, rad2deg, arccos, arcsin, arctan2, mod, where, linalg, trace, divide, clip, errstate
 import scipy.cluster.hierarchy as hac
 
@@ -364,7 +366,9 @@ def moment(am):
     am[ceros] = 0.000001
 
     # Eigenvalues and Eigenvectors
-    val, vect = linalg.eig(am)
+    # eigh: the moment tensor is symmetric, so its eigenvalues and eigenvectors are real.
+    # (linalg.eig may return complex arrays, which fails with NumPy 2.5 and newer)
+    val, vect = linalg.eigh(am)
     # Ordering of eigenvalues and eigenvectors (increasing eigenvalues)
     idx = val.argsort()
     val = val[idx]

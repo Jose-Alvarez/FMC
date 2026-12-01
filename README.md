@@ -6,7 +6,7 @@
 [![Python 3](https://img.shields.io/badge/python-3.x-blue.svg)](https://www.python.org/)
 [![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.softx.2019.03.008-orange.svg)](https://doi.org/10.1016/j.softx.2019.03.008)
 
-FMC version 1.10 · Manual revision: September 2026
+FMC version 1.11 · Manual revision: December 2026
 José A. Álvarez-Gómez · Faculty of Geology, Universidad Complutense de Madrid
 
 A printable version of this manual is available at [`docs/FMC_manual.pdf`](docs/FMC_manual.pdf).
@@ -33,11 +33,35 @@ A printable version of this manual is available at [`docs/FMC_manual.pdf`](docs/
 
 ### 1. Introduction
 
-This is the user manual for the program `FMC` (from Focal Mechanisms Classification). This program was originally developed on Python 2.7.3 and adapts some of the Gasperini and Vannucci (2003) FORTRAN routines to obtain the different parameters of the earthquake focal mechanisms depending on the input format. Since version 1.3 it is compatible with Python 3. Several output formats are eligible, clustering analysis of the data can be performed and a classification diagram for the focal mechanisms is produced; a source-type diagram of the moment tensors can also be plotted. The default input and output formats are the same used by the GMT program `psmeca` in order to make the program integration easiest and facilitate the mapping of the data.
+This is the user manual for the program `FMC` (from Focal Mechanisms Classification). This program was originally developed on Python 2.7.3 and adapts some of the Gasperini and Vannucci (2003) FORTRAN routines to obtain the different parameters of the earthquake focal mechanisms depending on the input format. Since version 1.3 it is compatible with Python 3. Several output formats are eligible, clustering analysis of the data can be performed and a classification diagram for the focal mechanisms is produced; a source-type diagram of the moment tensors can also be plotted, and in both diagrams the events can be drawn as circles or as beach balls. The default input and output formats are the same used by the GMT program `psmeca` in order to make the program integration easiest and facilitate the mapping of the data.
 
 The program basically takes the focal mechanisms data, computes the different parameters that can be obtained, classifies each focal mechanism in one of seven possible types, perform a clustering analysis of the data if it is required by the user and optionally outputs the parameters in different formats and generates a classification diagram from the input data.
 
 ### 2. Versions
+
+**1.11**
+
+New features:
+
+- Beach balls (flag `-pb`): the focal mechanisms can be drawn as beach balls instead of circles in the classification and source-type diagrams. They are drawn from the full moment tensor in lower-hemisphere equal-area projection, as `psmeca` does by default, so the non-double-couple components are also shown. The compressional quadrants are filled with the colour scale of `-pc` (or of the cluster number) or with a fixed colour.
+
+- Colour palette (flag `-pp`): any `matplotlib` colour palette can be chosen for the symbols coloured with `-pc` or by cluster (`plasma_r` by default, as in previous versions). `-pp list` shows the available palettes.
+
+- When the symbols are coloured by cluster, the colour scale is categorical: one colour per cluster and integer labels in the colour bar.
+
+- The vertices of the classification diagram show the beach balls of the pure normal, strike-slip and reverse mechanisms next to their labels. They are always drawn, with circles or with beach balls.
+
+Bug fixes:
+
+- Compatibility with NumPy 2.5 and newer: version 1.10 fails with a `TypeError` in `arctan2` (*ufunc not supported for the input types*). The eigenvalues and eigenvectors of the moment tensor are now computed for a symmetric matrix and are always real. Tested with NumPy 1.19 to 2.5 and Python 3.9 to 3.13. The results are those of version 1.10, except for quantities that are not uniquely defined: the trend of a vertical axis, a trend of a horizontal axis that may change by 180°, and which nodal plane is labelled A in symmetric mechanisms.
+
+- In the source-type diagram with labels (`-pa`) and without colour bar, the title and the text label are no longer cut at the bottom of the figure.
+
+Changes:
+
+- The figures are cropped to their content, so nothing is cut at their edges; their size in pixels differs slightly from that of previous versions.
+
+- The labels of the vertices of the classification diagram (Normal, Strike-slip, Reverse) are smaller and placed next to the reference beach balls.
 
 **1.10**
 
@@ -179,7 +203,7 @@ For **Windows** and **Mac** users a good starting point is the installation of p
 
 For **Linux** users all the required software can be easily installed through your favorite distribution repository (the python modules` sys`, `argparse` and `os` are usually installed with the default python installation).
 
-The libraries can also be installed with `pip`: `pip install numpy scipy matplotlib`.
+The libraries can also be installed with `pip`: `pip install numpy scipy matplotlib`. The beach balls and the colour palettes of version 1.11 need no additional libraries (GMT is not required to draw them).
 
 `FMC` is formed by three files that must be kept in the same directory: `FMC.py` (main program), `functionsFMC.py` (computational functions) and `plotFMC.py` (plotting functions). The repository includes a small test file, `jap_select.dat`, with 16 large earthquakes from Japan in Global CMT format. The command `FMC.py jap_select.dat` should print the 16 events with a new column with their rupture type.
 
@@ -440,7 +464,7 @@ FMC.py -o AR jap_select.dat | awk '{$NF=""; print}' | FMC.py -i AR -o CMT
 
 #### 4.3 Plot
 
-Optionally `FMC` will produce a classification diagram. `FMC` uses `matplotlib` libraries and can generate figures in different formats (emf, eps, jpeg, jpg, pdf, png, ps, raw, rgba, svg, svgz, tif, tiff). The format is determined automatically from the plot file name extension.
+Optionally `FMC` will produce a classification diagram. `FMC` uses `matplotlib` libraries and can generate figures in different formats (emf, eps, jpeg, jpg, pdf, png, ps, raw, rgba, svg, svgz, tif, tiff). The format is determined automatically from the plot file name extension. The figures are cropped to their content.
 
 The diagram uses the Kaverina et al. (1996) projection technique, used also by Kagan (2005); but incorporating a classification similar to the geological conceptual classification of faults. The earthquakes are classified into seven types according to the values of the P, T and B Centroid Moment Tensor axes following a simple algorithm (Figure 1), and are represented conveniently on the Kaverina diagram (Figure 2). This classification is very similar to the used by Johnston et al. (1994).
 
@@ -452,16 +476,20 @@ The diagram uses the Kaverina et al. (1996) projection technique, used also by K
 
 *Figure 2. Classification diagram. N: Normal; N-SS: Normal - Strike-slip; SS-N: Strike-slip - Normal; SS: Strike-slip; SS-R: Strike-slip - Reverse; R-SS: Reverse - Strike-slip; R: Reverse.*
 
-The size of the symbols is proportional to the magnitude, scaled between the minimum and maximum Mw of the data, which are shown in the legend. `FMC` uses several flags in order to customize the plot.
+The size of the symbols is proportional to the magnitude, scaled between the minimum and maximum Mw of the data, which are shown in the legend. Each vertex of the diagram shows the beach ball of the pure mechanism it represents (P, B or T axis vertical for the normal, strike-slip and reverse vertices) together with its label. `FMC` uses several flags in order to customize the plot.
 
 - **`-p`**: This flag activates the plotting. It must be followed by the name of the figure file that will be produced. The name used for the file (without the extension) is used as title for the plot, unless a different one is given with `-pt`.
-- **`-pd`**: This flag plots the source-type diagram of Hudson et al. (1989) (section [11](#11-the-source-type-diagram)) in the given file. The flags `-pc`, `-pa` and `-pt` also work with this diagram.
+- **`-pd`**: This flag plots the source-type diagram of Hudson et al. (1989) (section [11](#11-the-source-type-diagram)) in the given file. The flags `-pb`, `-pc`, `-pp`, `-pa` and `-pt` also work with this diagram.
+- **`-pb`**: The focal mechanisms are drawn as beach balls instead of circles, in the diagrams of `-p` and `-pd`. The beach balls are drawn from the full moment tensor in lower-hemisphere equal-area projection (the default projection of `psmeca`), so non-double-couple components and isotropic components are also shown; their size depends on the magnitude, as for the circles. Without value, or with `-pb color`, the compressional quadrants are filled with the colour scale of `-pc` (or of the cluster number), or in black if the symbols are not coloured. With a colour name the compressional quadrants are filled with that colour, for example `-pb gray`, `-pb red` or `-pb "#1f77b4"`; this colour is also used for the reference beach balls of the vertices.
 - **`-pc`**: With this flag the user specifies the parameter that is used to fill the symbols. A color palette is produced with the range of the selected parameter values. The parameter must be numeric; otherwise `FMC` gives a warning and draws white symbols.
+- **`-pp`**: Colour palette of the symbols coloured with `-pc` or by cluster. Any `matplotlib` palette name can be given, as in `matplotlib.pyplot.get_cmap`: for instance `viridis`, `cividis`, `inferno`, `coolwarm`, `RdBu` or `tab10`. Adding `_r` to the name reverses the palette (`viridis_r`). The names are case sensitive. `FMC.py -pp list` shows the available palettes. By default `FMC` uses `plasma_r`.
 - **`-pg`**: This flag is used to plot gridlines with the specified grid spacing (10 degrees if no value is given).
 - **`-pa`**: This flag is used to annotate the symbols with a certain parameter.
 - **`-pt`**: Plot title. `-pt " "` removes the title.
 
-With `-pc` and `-pa` the parameters must be given with its corresponding internal name as listed in section 4.2.
+With `-pc` and `-pa` the parameters must be given with its corresponding internal name as listed in section 4.2. As `-pb`, `-pg` and `-pp` can be given without a value, the input file name must not be written just after them: write it before the plotting flags (`FMC.py input-file.dat -p plot.png -pb`).
+
+With diverging palettes (`coolwarm`, `RdBu`...) the values in the middle of the scale are almost white, and in the beach balls their compressional quadrants are hard to tell from the dilatational ones; sequential palettes such as `viridis` or `plasma_r` work better with `-pb`.
 
 ##### Examples of use
 
@@ -525,6 +553,18 @@ FMC.py -i PT pt_example.dat -p pt_axes.png -pc data1 -pt "Strain axes from fault
 
 *Figure 7. Plot result from the command `FMC.py -i PT pt_example.dat -p pt_axes.png -pc data1 -pt “Strain axes from fault-slip data”`. All symbols have the same size because this format has no magnitude information.*
 
+**Plotting beach balls coloured with a parameter and a different palette**
+
+Command:
+
+``` bash
+FMC.py jap_select.dat -p 'Japan beach balls.png' -pb -pc dep -pp viridis -pt "Japan, Mw >= 7.2"
+```
+
+![Figure 8](docs/figures/example_beachballs.png)
+
+*Figure 8. Plot result from the command `FMC.py jap_select.dat -p ’Japan beach balls.png’ -pb -pc dep -pp viridis -pt “Japan, Mw >= 7.2”`. The compressional quadrants of each beach ball are coloured by depth with the `viridis` palette. With `-pb gray` all of them would be grey and no colour bar would be drawn.*
+
 **Plotting data from input file and piping to psmeca**
 
 Command:
@@ -533,15 +573,15 @@ Command:
 FMC.py jap_select.dat | gmt psmeca -R125/170/30/60 -JM8c -Ba10f2WESN -Sm0.4c+f0 -Gred > CMT_map.ps
 ```
 
-![Figure 8](docs/figures/example_gmt_psmeca.png)
+![Figure 9](docs/figures/example_gmt_psmeca.png)
 
-*Figure 8. Map generated with `psmeca` (`GMT`) from the `FMC` output.*
+*Figure 9. Map generated with `psmeca` (`GMT`) from the `FMC` output.*
 
 #### 4.4 Clustering
 
 `FMC` implements the hierarchical agglomerative clustering algorithms from SciPy (scipy.cluster.hierarchy) in order to group the data[^1]. The advantages of this algorithms are its versatility, as the user can choose between a number of metrics and grouping methods, its capacity to automatically select a minimum number of clusters without an a priori estimation, and its potential to work with different parameters with different scales and with strong different populations in clusters.
 
-The parameters for the clustering are passed by several optional flags. If any of the following flags is given in the command line `FMC` will perform the clustering analysis using some default options if needed. When a clustering analysis is done, by default `FMC` will shade the symbols in the diagram using the cluster number, unless a different parameter is stated with `-pc` flag. The cluster number of each event is added as a last column (`Cluster_ID`) to the output.
+The parameters for the clustering are passed by several optional flags. If any of the following flags is given in the command line `FMC` will perform the clustering analysis using some default options if needed. When a clustering analysis is done, by default `FMC` will shade the symbols in the diagram using the cluster number, unless a different parameter is stated with `-pc` flag. When the symbols are coloured by cluster number the colour scale is categorical: it has one colour for each cluster and the colour bar is labelled with the cluster numbers. With qualitative palettes (`-pp tab10`, `Set1`, `Dark2`...) the first colours of the palette are used, one per cluster, and they repeat if there are more clusters than colours in the palette; with continuous palettes (`plasma_r`, `viridis`...) the colours are evenly spaced along the palette. The cluster number of each event is added as a last column (`Cluster_ID`) to the output.
 
 - **`-cm`**: Method to be used in the clustering analysis. The options are:
   - **single**: single/min/nearest $`d(u,v)=\min(dist(u\left[i\right],v\left[j\right]))`$
@@ -581,9 +621,9 @@ Command:
 FMC.py -p 'Japan clusters.png' jap_select.dat -cn 0 -pt "Japan, automatic clustering"
 ```
 
-![Figure 9](docs/figures/example_clusters_auto.png)
+![Figure 10](docs/figures/example_clusters_auto.png)
 
-*Figure 9. Plot result from the command `FMC.py -p ’Japan clusters.png’ jap_select.dat -cn 0 -pt “Japan, automatic clustering”`*
+*Figure 10. Plot result from the command `FMC.py -p ’Japan clusters.png’ jap_select.dat -cn 0 -pt “Japan, automatic clustering”`*
 
 The output contains the cluster of each event in the last column:
 
@@ -595,6 +635,18 @@ The output contains the cluster of each event in the last column:
 071293B 7.7 R 2
 ```
 
+**Clusters drawn as beach balls with a qualitative palette**
+
+Command:
+
+``` bash
+FMC.py jap_select.dat -p 'Japan clusters beach balls.png' -cn 3 -pb -pp tab10 -pt "Japan, 3 clusters"
+```
+
+![Figure 11](docs/figures/example_clusters_beachballs.png)
+
+*Figure 11. Plot result from the command `FMC.py jap_select.dat -p ’Japan clusters beach balls.png’ -cn 3 -pb -pp tab10 -pt “Japan, 3 clusters”`. Each cluster has one colour of the `tab10` palette and the colour bar is labelled with the cluster numbers.*
+
 **Clustering using the epicentral location**
 
 Command:
@@ -603,9 +655,9 @@ Command:
 FMC.py jap_select.dat -cn 3 -ci lon,lat > clusters.dat
 ```
 
-![Figure 10](docs/figures/example_gmt_spatial_clusters.png)
+![Figure 12](docs/figures/example_gmt_spatial_clusters.png)
 
-*Figure 10. Plotting with `GMT` of the clusters obtained with the command `FMC.py jap_select.dat -cn 3 -ci lon,lat` (see section 4.5).*
+*Figure 12. Plotting with `GMT` of the clusters obtained with the command `FMC.py jap_select.dat -cn 3 -ci lon,lat` (see section 4.5).*
 
 **Clustering using Mahalanobis metric and complete grouping with the slip and plunge of the slip vector of nodal plane A**
 
@@ -615,9 +667,9 @@ Command:
 FMC.py -p 'Japan clusters plane A.png' jap_select.dat -cn 3 -ci slipA,plungA -cm complete -ce mahalanobis
 ```
 
-![Figure 11](docs/figures/example_clusters_slip.png)
+![Figure 13](docs/figures/example_clusters_slip.png)
 
-*Figure 11. Plot result from the command `FMC.py -p ’Japan clusters plane A.png’ jap_select.dat -cn 3 -ci slipA,plungA -cm complete -ce mahalanobis`*
+*Figure 13. Plot result from the command `FMC.py -p ’Japan clusters plane A.png’ jap_select.dat -cn 3 -ci slipA,plungA -cm complete -ce mahalanobis`*
 
 #### 4.5 Working with GMT
 
@@ -639,9 +691,9 @@ gmt begin japan_rupture_type png
 gmt end show
 ```
 
-![Figure 12](docs/figures/example_gmt_rupture_type.png)
+![Figure 14](docs/figures/example_gmt_rupture_type.png)
 
-*Figure 12. GMT map of the test data coloured by regime: normal and normal – strike-slip in blue, reverse in red.*
+*Figure 14. GMT map of the test data coloured by regime: normal and normal – strike-slip in blue, reverse in red.*
 
 Similarly, the clusters can be mapped using the `Cluster_ID` column (column 15 of the `CMT` output):
 
@@ -659,30 +711,33 @@ gmt end show
 
 ``` text
 FMC.py [infile] [-i {CMT,AR,P,PT}] [-o {CMT,P,AR,K,ALL,CUSTOM}] [-of FIELDS]
-       [-p PLOTFILE] [-pd PLOTFILE] [-pc PARAM] [-pa PARAM] [-pg SPACING] [-pt TITLE]
+       [-p PLOTFILE] [-pd PLOTFILE] [-pb [COLOUR]] [-pc PARAM] [-pp PALETTE]
+       [-pa PARAM] [-pg [SPACING]] [-pt TITLE]
        [-cm METHOD] [-ce METRIC] [-cn N] [-ci FIELDS]
        [-v] [-helpFields] [-h]
 ```
 
-| Flag          | Description                                                     | Section |
-|:--------------|:----------------------------------------------------------------|:--------|
-| `infile`      | Input file; if absent, FMC reads the standard input             | 4.1     |
-| `-i`          | Input format: `CMT` (default), `AR`, `P`, `PT`                  | 4.1     |
-| `-o`          | Output format: `CMT` (default), `P`, `AR`, `K`, `ALL`, `CUSTOM` | 4.2     |
-| `-of`         | Comma-separated parameters for `-o CUSTOM`                      | 4.2     |
-| `-p`          | Classification diagram file                                     | 4.3     |
-| `-pd`         | Source-type diagram file                                        | 4.3     |
-| `-pc`         | Parameter used to colour the symbols                            | 4.3     |
-| `-pa`         | Parameter used to label the symbols                             | 4.3     |
-| `-pg`         | Gridline spacing in degrees                                     | 4.3     |
-| `-pt`         | Plot title                                                      | 4.3     |
-| `-cm`         | Clustering linkage method                                       | 4.4     |
-| `-ce`         | Clustering distance metric                                      | 4.4     |
-| `-cn`         | Number of clusters (0: automatic)                               | 4.4     |
-| `-ci`         | Comma-separated clustering parameters                           | 4.4     |
-| `-v`          | Verbose: progress information on the standard error             | —       |
-| `-helpFields` | Lists the parameter names and exits                             | 4.2     |
-| `-h`          | Shows the help and exits                                        | —       |
+| Flag          | Description                                                         | Section |
+|:--------------|:--------------------------------------------------------------------|:--------|
+| `infile`      | Input file; if absent, FMC reads the standard input                 | 4.1     |
+| `-i`          | Input format: `CMT` (default), `AR`, `P`, `PT`                      | 4.1     |
+| `-o`          | Output format: `CMT` (default), `P`, `AR`, `K`, `ALL`, `CUSTOM`     | 4.2     |
+| `-of`         | Comma-separated parameters for `-o CUSTOM`                          | 4.2     |
+| `-p`          | Classification diagram file                                         | 4.3     |
+| `-pd`         | Source-type diagram file                                            | 4.3     |
+| `-pb`         | Beach balls instead of circles; `color` (default) or a fixed colour | 4.3     |
+| `-pc`         | Parameter used to colour the symbols                                | 4.3     |
+| `-pp`         | Colour palette (`plasma_r` by default); `list` shows the palettes   | 4.3     |
+| `-pa`         | Parameter used to label the symbols                                 | 4.3     |
+| `-pg`         | Gridline spacing in degrees                                         | 4.3     |
+| `-pt`         | Plot title                                                          | 4.3     |
+| `-cm`         | Clustering linkage method                                           | 4.4     |
+| `-ce`         | Clustering distance metric                                          | 4.4     |
+| `-cn`         | Number of clusters (0: automatic)                                   | 4.4     |
+| `-ci`         | Comma-separated clustering parameters                               | 4.4     |
+| `-v`          | Verbose: progress information on the standard error                 | —       |
+| `-helpFields` | Lists the parameter names and exits                                 | 4.2     |
+| `-h`          | Shows the help and exits                                            | —       |
 
 #### 4.7 Troubleshooting and known issues
 
@@ -692,11 +747,19 @@ FMC.py [infile] [-i {CMT,AR,P,PT}] [-o {CMT,P,AR,K,ALL,CUSTOM}] [-of FIELDS]
 
 **“Warning, to fill the symbols a numeric value is needed”.** The parameter chosen with `-pc` is not numeric (for example `clas` or alphanumeric event IDs); the symbols are drawn in white.
 
+**“ERROR - ‘...’ is not a valid colour for -pb” or “ERROR - ‘...’ is not a matplotlib colour palette”.** The value given to `-pb` is not a colour name, or the value given to `-pp` is not a palette name (they are case sensitive: `viridis`, not `Viridis`; use `FMC.py -pp list`). If the value shown is the name of the input file, the file was written just after `-pb` or `-pp`: write it before the plotting flags.
+
+**“Warning, -pp has no effect...”.** The palette is only used when the symbols are coloured, with `-pc` or by cluster, and not with a fixed colour in `-pb`.
+
 **`BrokenPipeError` when piping into `head`.** Harmless: the output was interrupted by the receiving program after it read what it needed.
 
 **PT input gives unexpected planes.** The P and T axes must be orthogonal; FMC does not check or correct this.
 
+**Overlapping beach balls in the source-type diagram.** With `AR`, `P` and `PT` input all the mechanisms are double couples and plot at the centre of the source-type diagram, so their symbols overlap. Global CMT solutions are deviatoric and plot along the horizontal axis.
+
 **Errors in versions before 1.9.1.** In FMC 1.9 and earlier, `-pa` fails with `TypeError: only 0-dimensional arrays can be converted to Python scalars` when using NumPy 2.x, and `-pd` fails with a single event or when all the magnitudes are equal (always with `PT` input). Update to version 1.9.1 or later (section [2](#2-versions)).
+
+**Error in version 1.10 with NumPy 2.5 or newer.** FMC 1.10 fails with a `TypeError` in `arctan2` (*ufunc not supported for the input types*). Update to version 1.11 or later (section [2](#2-versions)).
 
 ### 5. License
 
@@ -738,7 +801,7 @@ M_{XY}=M_{YX},\quad M_{XZ}=M_{ZX},\quad M_{YZ}=M_{ZY}
 
 Similarly to the strain tensor where we can define the orientation of the principal axes (eigenvectors) and its magnitudes (eigenvalues), the SMT can be defined by the orientation of its principal axes P, B and T (eigenvectors) and its magnitudes (eigenvalues). The T axis describes the greatest of the eigenvalues, the P describes the lowest and the B the intermediate.
 
-If the seismic event is generated by the slip in a fault rupture, its characteristics should be well described as a double couple moment tensor (Figure 13):
+If the seismic event is generated by the slip in a fault rupture, its characteristics should be well described as a double couple moment tensor (Figure 15):
 ```math
 \mathbf{M}=\begin{bmatrix}M_{0} & 0 & 0\\
 0 & -M_{0} & 0\\
@@ -747,19 +810,21 @@ If the seismic event is generated by the slip in a fault rupture, its characteri
 ```
 where $`M_{0}`$ is the scalar seismic moment.
 
-![Figure 13](docs/figures/fig_double_couple.png)
+![Figure 15](docs/figures/fig_double_couple.png)
 
-*Figure 13. Double couple deformation mechanism. a) Plan view of horizontal displacement on an idealized point vertical fault A-A’ or F-F’ and resulting distribution of compressions (+) and dilatations (-). b) Focal mechanism representation on a stereographic projection. Compression quadrants are filled. c) Horizontal displacement produced by a point size vertical dislocation computed with the Okada (1992) equations; compressional quadrants are filled while dilatational are kept empty following the focal mechanism representation. a) and b) modified from Bullen and Bolt (1985).*
+*Figure 15. Double couple deformation mechanism. a) Plan view of horizontal displacement on an idealized point vertical fault A-A’ or F-F’ and resulting distribution of compressions (+) and dilatations (-). b) Focal mechanism representation on a stereographic projection. Compression quadrants are filled. c) Horizontal displacement produced by a point size vertical dislocation computed with the Okada (1992) equations; compressional quadrants are filled while dilatational are kept empty following the focal mechanism representation. a) and b) modified from Bullen and Bolt (1985).*
 
-The most used representation of the double couple is based on the stereographic projection. In this projection both nodal planes of the focal mechanism are plotted, and the quadrants containing the T axis, the compression quadrants, are filled (Figure 13). This kind of representation - commonly called “beach-ball” - located on a map on the earthquake epicenter is useful to interpret the seismic data from a tectonic point of view, allowing the study of the earthquake and its rupture fault plane on its tectonic context, being one of the basis of the seismotectonics. The compressional and dilatational quadrants are separated by two orthogonal planes, the nodal planes, being one of them the plane of rupture that generated the earthquake (Figure 14).
+The most used representation of the double couple is based on the stereographic projection. In this projection both nodal planes of the focal mechanism are plotted, and the quadrants containing the T axis, the compression quadrants, are filled (Figure 15). This kind of representation - commonly called “beach-ball” - located on a map on the earthquake epicenter is useful to interpret the seismic data from a tectonic point of view, allowing the study of the earthquake and its rupture fault plane on its tectonic context, being one of the basis of the seismotectonics. The compressional and dilatational quadrants are separated by two orthogonal planes, the nodal planes, being one of them the plane of rupture that generated the earthquake (Figure 16).
+
+`FMC` can also draw the beach balls on its diagrams (flag `-pb`, section 4.3). They are drawn from the moment tensor $`\mathbf{M}`$ in lower-hemisphere equal-area projection: for each ray direction $`\mathbf{r}`$ leaving the source downwards, the P-wave first motion is compressional where $`\mathbf{r}^{T}\mathbf{M}\,\mathbf{r}>0`$, and that region is filled. For a double couple this gives the two compressional quadrants, which contain the T axis; for tensors with CLVD or isotropic components the filled region is no longer bounded by two orthogonal planes.
 
 As we increase the number of focal mechanisms to study, we increase the difficulty to interpret the data, obscuring frequently the details of a tectonic environment if we just project them over a map. In order to facilitate the study of groups of focal mechanisms several plots can be proposed, great part of them based on classical structural geology plots.
 
-![Figure 14](docs/figures/fig_focal_sphere.png)
+![Figure 16](docs/figures/fig_focal_sphere.png)
 
-*Figure 14. a) Focal sphere diagram on stereographic projection on the lower hemisphere. Nodal planes A and B, A representing the fault plane and B the auxiliary plane, with its orientation characteristics: $`\varphi`$, strike; $`\delta`$, dip and $`\lambda`$, rake. The orientation of the SMT principal axes are also shown: T, B and P. Modified from Udı́as (1989). b) Block diagram showing the parameters that define the orientation of a fault plane in the space: $`\varphi`$, strike; $`\delta`$, dip and $`\lambda`$, rake.*
+*Figure 16. a) Focal sphere diagram on stereographic projection on the lower hemisphere. Nodal planes A and B, A representing the fault plane and B the auxiliary plane, with its orientation characteristics: $`\varphi`$, strike; $`\delta`$, dip and $`\lambda`$, rake. The orientation of the SMT principal axes are also shown: T, B and P. Modified from Udı́as (1989). b) Block diagram showing the parameters that define the orientation of a fault plane in the space: $`\varphi`$, strike; $`\delta`$, dip and $`\lambda`$, rake.*
 
-The plots inherited from the structural geology are based in the geometrical characteristics of the nodal planes of the SMT, equivalent to the characteristics of the fault planes: strike ($`\varphi`$), dip ($`\delta`$) and rake ($`\lambda`$) (Figure 14). The main problem of these representations is the duplication of data. Each focal mechanism presents two equivalent and orthogonal nodal planes. The selection of one of them as the fault plane is not straightforward and although from a mechanical point of view they can be discriminated (Gephart, 1990; McKenzie, 1969; Michael, 1987), when both nodal planes are mechanically compatible or reactivated structures can be present, additional geological and/or geophysical information is required. There are as many representations of this kind as possible combinations between these parameters and its derivatives (usually trigonometrical functions). These relations can be represented in biaxial plots or stereographic projections (e.g. Davis and Reynolds, 1996; Pollard and Fletcher, 2005; Ramsay and Huber, 1997).
+The plots inherited from the structural geology are based in the geometrical characteristics of the nodal planes of the SMT, equivalent to the characteristics of the fault planes: strike ($`\varphi`$), dip ($`\delta`$) and rake ($`\lambda`$) (Figure 16). The main problem of these representations is the duplication of data. Each focal mechanism presents two equivalent and orthogonal nodal planes. The selection of one of them as the fault plane is not straightforward and although from a mechanical point of view they can be discriminated (Gephart, 1990; McKenzie, 1969; Michael, 1987), when both nodal planes are mechanically compatible or reactivated structures can be present, additional geological and/or geophysical information is required. There are as many representations of this kind as possible combinations between these parameters and its derivatives (usually trigonometrical functions). These relations can be represented in biaxial plots or stereographic projections (e.g. Davis and Reynolds, 1996; Pollard and Fletcher, 2005; Ramsay and Huber, 1997).
 
 The focal mechanisms can also be plotted as function of the principal axes T, B and P. These axes form an orthogonal system. The orientation of each axis can be defined in the space as any line, by its direction and plunge. The main advantages of these representations are: the univocality, each focal mechanism is represented by one point; its simplicity of interpretation, the kind of deformation (normal, reverse, strike-slip) is function of the plunge of the axes; and the reduction of errors compared with the planes, as they are derived from the principal axes of the SMT (Vannucci and Gasperini, 2003).
 
@@ -849,11 +914,11 @@ y&=\dfrac{\cos\iota_{s}\cdot\sin\iota_{B}-\sin\iota_{s}\cdot\cos\iota_{B}\cdot\c
 ```
 The angle $`\iota_{s}`$ in the projection is the angle of the plunges of the axes T, B and P for the focal mechanism that occupies the barycentre of the ternary diagram where $`x=y=0`$.
 
-![Figure 15](docs/figures/fig_projections.png)
+![Figure 17](docs/figures/fig_projections.png)
 
-*Figure 15. Representation of an hemisphere of the globe centred on Europe (45 N, 15E) in the two different projections referenced in the text: a) Gnomonic projection; b) Lambert azimuthal equal-area. In thick lines are marked the spheric octant and some reference lines in order to compare both projections.*
+*Figure 17. Representation of an hemisphere of the globe centred on Europe (45 N, 15E) in the two different projections referenced in the text: a) Gnomonic projection; b) Lambert azimuthal equal-area. In thick lines are marked the spheric octant and some reference lines in order to compare both projections.*
 
-As can be seen in Figure 15a this projection introduces remarkable distortions towards the extremes of the diagram. This distortions could difficult the study of some groups of focal mechanisms as the author pointed out (Frohlich, 2001). In order to avoid these distortions Kaverina et al. (1996) proposed the use of a projection capable of maintain the proportion of the areas equal, equivalent to the Lambert azimuthal equal-area projection (Figure 15b), which is the used in structural geology to generate the stereographic equal-area Schmidt stereonet. In this case the limits of the diagram are formed by great circles instead of straight lines forming a triangle (Figure 15).
+As can be seen in Figure 17a this projection introduces remarkable distortions towards the extremes of the diagram. This distortions could difficult the study of some groups of focal mechanisms as the author pointed out (Frohlich, 2001). In order to avoid these distortions Kaverina et al. (1996) proposed the use of a projection capable of maintain the proportion of the areas equal, equivalent to the Lambert azimuthal equal-area projection (Figure 17b), which is the used in structural geology to generate the stereographic equal-area Schmidt stereonet. In this case the limits of the diagram are formed by great circles instead of straight lines forming a triangle (Figure 17).
 
 If we take the sines of the plunges of the main axes $`\iota_{T}`$, $`\iota_{B}`$ and $`\iota_{P}`$:
 
@@ -884,11 +949,11 @@ y&=\frac{L}{N}\cdot(2z_{B}-z_{P}-z_{T})
 
 ### 10. Focal Mechanism Classification
 
-In order to classify the focal mechanisms Kagan (2005) divided the octant in three areas (Figure 16b) corresponding to the three basic Andersonian regimes: normal, reverse and strike-slip. The dividing lines start at the diagram center and run through the middle of each great circle (dashed lines in Figure 16b). This classification, although simple and straightforward, is too basic sometimes for a detailed seismotectonic study.
+In order to classify the focal mechanisms Kagan (2005) divided the octant in three areas (Figure 18b) corresponding to the three basic Andersonian regimes: normal, reverse and strike-slip. The dividing lines start at the diagram center and run through the middle of each great circle (dashed lines in Figure 18b). This classification, although simple and straightforward, is too basic sometimes for a detailed seismotectonic study.
 
-![Figure 16](docs/figures/fig_kagan_frohlich.png)
+![Figure 18](docs/figures/fig_kagan_frohlich.png)
 
-*Figure 16. Focal mechanisms classification diagrams based on SMT axes plunges proposed by a) Frohlich and Apperson (1992) and b) Kagan (2005).*
+*Figure 18. Focal mechanisms classification diagrams based on SMT axes plunges proposed by a) Frohlich and Apperson (1992) and b) Kagan (2005).*
 
 From the seismotectonic point of view an earthquake reflects the brittle lithospheric strain produced by tectonic processes. The vast majority of earthquakes are produced by displacements on faults (some other processes as deep volume changes or cave collapses can produce seismic signals too), and they are interpreted usually as fault ruptures. Following this reasoning the most appropriate classification for the focal mechanism should be done by means of the slip vector on the fault, given by the rake angle. This classification can be done following one of the proposed conventions (Aki and Richards, 1980; Angelier, 1994; Rickard, 1972). As has been mentioned before, the problem is the duplicity of data due to the two nodal planes solution of the focal mechanism.
 
@@ -896,11 +961,11 @@ An extended discussion on the relation among the different focal mechanism param
 
 However the SMT can be interpreted as a seismic strain tensor (Kostrov, 1974) where the main axes are equivalent to the SMT main axes (Wyss et al., 1992). With this relation in mind we can interpret the populations of focal mechanisms as representations of strains in different tectonic settings. Oblique slip focal mechanisms with normal component can be interpreted as transtensional strain, while oblique slip focal mechanisms with reverse component can be interpreted as transpressional.
 
-In order to count with a classification more detailed than the one of Kagan (2005) I decided to classify the focal mechanism in a series of fields that include the oblique slip regimes (Álvarez-Gómez, 2009). This approximation is similar to the Johnston et al. (1994) classification; with 7 classes of earthquakes: 1) Normal; 2) Normal - Strike-slip; 3) Strike-slip - Normal; 4) Strike-slip; 5) Strike-slip - Reverse; 6) Reverse - Strike-slip and 7) Reverse. The resulting diagram incorporating this 7 fields classification to the Kaverina projection is shown in Figure 17.
+In order to count with a classification more detailed than the one of Kagan (2005) I decided to classify the focal mechanism in a series of fields that include the oblique slip regimes (Álvarez-Gómez, 2009). This approximation is similar to the Johnston et al. (1994) classification; with 7 classes of earthquakes: 1) Normal; 2) Normal - Strike-slip; 3) Strike-slip - Normal; 4) Strike-slip; 5) Strike-slip - Reverse; 6) Reverse - Strike-slip and 7) Reverse. The resulting diagram incorporating this 7 fields classification to the Kaverina projection is shown in Figure 19.
 
-![Figure 17](docs/figures/fig_classification_fields.png)
+![Figure 19](docs/figures/fig_classification_fields.png)
 
-*Figure 17. Focal mechanism classification diagram. N) Normal; N-SS) Normal - Strike-slip; SS-N) Strike-slip - Normal; SS) Strike-slip; SS-R) Strike-slip - Reverse; R-SS) Reverse - strike-slip and R) Reverse.*
+*Figure 19. Focal mechanism classification diagram. N) Normal; N-SS) Normal - Strike-slip; SS-N) Strike-slip - Normal; SS) Strike-slip; SS-R) Strike-slip - Reverse; R-SS) Reverse - strike-slip and R) Reverse.*
 
 The algorithm to classify the focal mechanisms based on the SMT main axes plunges is the shown in Figure 1.
 
@@ -910,21 +975,21 @@ In the following section I compare the results of both classifications, the one 
 
 #### 10.1 Comparison between rake-based and SMT axes-based classifications
 
-In order to classify the nodal planes according to its rakes I adopted a convention hybrid between the Rickard (1972) and Aki and Richards (1980) conventions. The focal mechanism rakes are usually given with the Aki and Richards (1980) convention, while from a geological point of view the Rickard (1972) convention is more used. I define 7 equivalent classes to those used in the SMT axes-based classifications (Figure 18).
+In order to classify the nodal planes according to its rakes I adopted a convention hybrid between the Rickard (1972) and Aki and Richards (1980) conventions. The focal mechanism rakes are usually given with the Aki and Richards (1980) convention, while from a geological point of view the Rickard (1972) convention is more used. I define 7 equivalent classes to those used in the SMT axes-based classifications (Figure 20).
 
-![Figure 18](docs/figures/fig_rake_classification.png)
+![Figure 20](docs/figures/fig_rake_classification.png)
 
-*Figure 18. Diagram showing the convention used in this work for the rake classification of faults or focal mechanism nodal planes. Inside the grey circle the equivalent SMT axes-based classification is shown (Figure 17).*
+*Figure 20. Diagram showing the convention used in this work for the rake classification of faults or focal mechanism nodal planes. Inside the grey circle the equivalent SMT axes-based classification is shown (Figure 19).*
 
-Each one of the nodal planes of the focal mechanisms from the Global CMT catalog (Ekström et al., 2012) is classified according to the rake classification shown in Figure 18. From the analysis of the focal mechanism alone we cannot choose unequivocally the fault plane responsible of the earthquake. To analyze the degree of uncertainty I show in Figure 19a the relative frequency of relations between nodal planes rupture types. For example, it can be seen that when one nodal plane is classified as normal, the other can be normal as well, or can present some strike-slip component, but it can not present reverse component; the same can be said for the reverse nodal planes. When one nodal plane is pure strike-slip, the other can present dip-slip component too, ranging from normal with strike-slip component (N-SS) to reverse with strike-slip component (R-SS), but being more frequent the relations between nodal planes of mainly strike-slip type.
+Each one of the nodal planes of the focal mechanisms from the Global CMT catalog (Ekström et al., 2012) is classified according to the rake classification shown in Figure 20. From the analysis of the focal mechanism alone we cannot choose unequivocally the fault plane responsible of the earthquake. To analyze the degree of uncertainty I show in Figure 21a the relative frequency of relations between nodal planes rupture types. For example, it can be seen that when one nodal plane is classified as normal, the other can be normal as well, or can present some strike-slip component, but it can not present reverse component; the same can be said for the reverse nodal planes. When one nodal plane is pure strike-slip, the other can present dip-slip component too, ranging from normal with strike-slip component (N-SS) to reverse with strike-slip component (R-SS), but being more frequent the relations between nodal planes of mainly strike-slip type.
 
-Comparing the focal mechanism classified with the SMT axes and the nodal planes classified with the rakes (Figure 19b) a similar picture as the described above can be seen. The percentages of relations change sensibly, but the common picture is the same. When the focal mechanism is classified as normal type we can expect that both nodal planes are of normal type or normal with some strike-slip component. Similarly when the focal mechanism is classified as reverse, both nodal planes are mainly of the reverse type too. For the case of the strike-slip focal mechanism almost all the nodal planes are of strike-slip type too.
+Comparing the focal mechanism classified with the SMT axes and the nodal planes classified with the rakes (Figure 21b) a similar picture as the described above can be seen. The percentages of relations change sensibly, but the common picture is the same. When the focal mechanism is classified as normal type we can expect that both nodal planes are of normal type or normal with some strike-slip component. Similarly when the focal mechanism is classified as reverse, both nodal planes are mainly of the reverse type too. For the case of the strike-slip focal mechanism almost all the nodal planes are of strike-slip type too.
 
 We can conclude that there is not much difference between the results obtained from the rake classification of the nodal planes and the classification of the focal mechanism attending to the SMT axes plunges. The focal mechanism classification based on the SMT axes has the advantage of the univocallity of its classification, in contrast with the duplicity of data and uncertainty related to the nodal planes rake classification.
 
-![Figure 19](docs/figures/fig_heatmaps.png)
+![Figure 21](docs/figures/fig_heatmaps.png)
 
-*Figure 19. Heatmaps of the proportion of relations between a) both nodal planes rupture type based on the rake classification, and b) between the focal mechanism classification and the nodal planes rupture types rake classification. The data used is the entire Global CMT catalog (Ekström et al., 2012). Numbers show percentages over the entire catalogue.*
+*Figure 21. Heatmaps of the proportion of relations between a) both nodal planes rupture type based on the rake classification, and b) between the focal mechanism classification and the nodal planes rupture types rake classification. The data used is the entire Global CMT catalog (Ekström et al., 2012). Numbers show percentages over the entire catalogue.*
 
 ### 11. The source-type diagram
 
@@ -935,6 +1000,8 @@ u = -\frac{2}{3}\left(\hat\lambda_1 + \hat\lambda_3 - 2\hat\lambda_2\right), \qq
 ```
 
 The vertical coordinate $`v`$ measures the isotropic component: pure explosions plot at the top vertex ($`v=1`$) and pure implosions at the bottom one ($`v=-1`$). The horizontal coordinate $`u`$ measures the CLVD component: a pure double couple plots at the centre, and pure CLVD sources at $`u=\pm 1`$ on the horizontal axis. Because $`u`$ is minus the CLVD coordinate of the standard decomposition (Vavryčuk, 2015, eqs. 7 and 42), positive CLVDs (tension-dominated) plot at the left corner ($`u=-1`$, labelled “CLVD (+)”) and negative CLVDs (compression-dominated) at the right corner ($`u=+1`$, labelled “CLVD (−)”). For deviatoric tensors $`v=0`$ and $`u=-2 f_{\mathrm{clvd}}`$, so events with positive `fclvd` plot on the left and events with negative `fclvd` on the right (section [8](#8-parameters-computed-by-fmc)). The dashed diagonal line of the diagram joins the two lateral vertices, at $`(\pm 4/3, \pm 1/3)`$.
+
+When the events are drawn as beach balls (`-pb`), the source type can also be read in each symbol: towards the explosion vertex the compressional region grows until it fills the whole beach ball, towards the implosion vertex it shrinks until it disappears, and along the horizontal axis the CLVD component bends the boundaries between the compressional and dilatational regions.
 
 ## Acknowledgments
 
