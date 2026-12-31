@@ -194,7 +194,12 @@ def draw_beachballs(ax, X, Y, size, mts, color, label, colormode='color', scale=
     if use_scale:
         vals = np.asarray(color, dtype=float).ravel()
         cmap, norm, ticks = color_scale(vals)
-        faces = [cmap(norm(v)) for v in vals]
+        # The colour bar expands a constant range. Map the fills only
+        # after that adjustment so a single event matches its legend.
+        sm = ScalarMappable(norm=norm, cmap=cmap)
+        sm.set_array(vals)
+        colour_bar(sm, label, ticks, ax=ax)
+        faces = sm.to_rgba(vals)
     else:
         faces = [fixed_color(colormode)] * n
 
@@ -204,10 +209,6 @@ def draw_beachballs(ax, X, Y, size, mts, color, label, colormode='color', scale=
         beachball(ax, X[i], Y[i], radii[i], mts[i], facecolor=faces[i],
                   zorder=2.0 + k / (n + 1.0))
 
-    if use_scale:
-        sm = ScalarMappable(norm=norm, cmap=cmap)
-        sm.set_array(vals)
-        colour_bar(sm, label, ticks, ax=ax)
     return radii, minval, maxval
 
 
