@@ -56,6 +56,8 @@ BEACH_RMIN = 0.030    # radius (diagram units) of the beach ball of minimum magn
 BEACH_RMAX = 0.065    # radius of the beach ball of maximum magnitude
 BEACH_REQ = 0.050     # radius used when all the magnitudes are equal
 PALETTE = 'plasma_r'  # colour palette (matplotlib colormap) of the symbols, changed with set_palette (-pp)
+COLOR_RANGE = None
+MW_RANGE = None
 CATEGORICAL = False   # True when the colour is the cluster ID: one colour per cluster, set with set_categorical
 DIAMOND_SCALE = 1.2   # the source type diagram is larger than the classification diagram
 ENDMEMBER_R = 0.065   # radius of the reference beach balls of the classification diagram
@@ -85,6 +87,31 @@ def set_categorical(flag):
     CATEGORICAL = bool(flag)
 
 
+def set_plot_ranges(color_range=None, mw_range=None):
+    """Set shared plot limits, or reset to per-catalogue scaling with None."""
+    global COLOR_RANGE, MW_RANGE
+    for flag, bounds in (('--color-range', color_range), ('--mw-range', mw_range)):
+        if bounds is not None:
+            lo, hi = bounds
+            if not (np.isfinite(lo) and np.isfinite(hi) and lo < hi):
+                raise ValueError('%s requires two finite limits with MIN < MAX' % flag)
+    COLOR_RANGE, MW_RANGE = color_range, mw_range
+
+
+def magnitude_scale(size, smallest, largest, equal):
+    """Map Mw to a circle area or beach ball radius, saturating at the limits."""
+    size = np.asarray(size, dtype=float).ravel()
+    lo, hi = (size.min(), size.max()) if MW_RANGE is None else MW_RANGE
+    if lo == hi:
+        return np.full(size.shape, equal), lo, hi
+    return np.interp(size, [lo, hi], [smallest, largest]), lo, hi
+
+
+def magnitude_label(value):
+    """Keep the usual decimal place without rounding off a custom endpoint."""
+    return '%.1f' % value if MW_RANGE is None else str(float(value))
+
+
 def color_scale(vals):
     """Colormap, norm and colour bar ticks for the colour values of the symbols.
     Continuous values: the palette between the minimum and maximum values.
@@ -95,6 +122,8 @@ def color_scale(vals):
     vals = np.asarray(vals, dtype=float).ravel()
     cmap = plt.get_cmap(PALETTE)
     if not CATEGORICAL:
+        if COLOR_RANGE is not None:
+            return cmap, Normalize(*COLOR_RANGE, clip=True), None
         return cmap, Normalize(vmin=np.nanmin(vals), vmax=np.nanmax(vals)), None
     n = max(int(round(np.nanmax(vals))), 1)
     if isinstance(cmap, ListedColormap) and cmap.N < 256:     # qualitative palette (repeats if N > its colours)
@@ -171,12 +200,8 @@ def sdr2mt(strike, dip, rake):
 
 
 def beach_radii(size, scale=1.0):
-    """Beach ball radius as a function of the magnitude range of the input data."""
-    size = np.asarray(size, dtype=float).ravel()
-    minval, maxval = size.min(), size.max()
-    if minval == maxval:
-        return np.full(size.shape, BEACH_REQ * scale), minval, maxval
-    radii = BEACH_RMIN + (size - minval) * (BEACH_RMAX - BEACH_RMIN) / (maxval - minval)
+    """Scale the radii and return the corresponding Mw legend limits."""
+    radii, minval, maxval = magnitude_scale(size, BEACH_RMIN, BEACH_RMAX, BEACH_REQ)
     return radii * scale, minval, maxval
 
 
@@ -216,14 +241,14 @@ def beach_legend(ax, xs, y, xmw, minval, maxval, scale=1.0):
     if minval == maxval:
         r = BEACH_REQ * scale
         ax.add_patch(Circle((xs[1], y), r, facecolor='white', edgecolor='black', linewidth=0.6))
-        ax.text(xs[1], y + r + 0.02, '%.1f' % minval, fontsize=9, ha='center')
+        ax.text(xs[1], y + r + 0.02, magnitude_label(minval), fontsize=9, ha='center')
         ax.text(xs[1] + r + 0.04, y + r + 0.02, 'Mw', fontsize=9)
         return
     rmin, rmax = BEACH_RMIN * scale, BEACH_RMAX * scale
     for xl, rl in zip(xs, (rmin, 0.5 * (rmin + rmax), rmax)):
         ax.add_patch(Circle((xl, y), rl, facecolor='white', edgecolor='black', linewidth=0.6))
-    ax.text(xs[0], y + rmax + 0.02, '%.1f' % minval, fontsize=9, ha='center')
-    ax.text(xs[2], y + rmax + 0.02, '%.1f' % maxval, fontsize=9, ha='center')
+    ax.text(xs[0], y + rmax + 0.02, magnitude_label(minval), fontsize=9, ha='center')
+    ax.text(xs[2], y + rmax + 0.02, magnitude_label(maxval), fontsize=9, ha='center')
     ax.text(xmw, y + rmax + 0.02, 'Mw', fontsize=9)
 
 
@@ -422,15 +447,8 @@ def baseplot(spacing, plotname, endcolor='black'):
 def circles(X, Y, size, color, plotname, label, spacing):
     """Classification diagram with the focal mechanisms drawn as circles, size scaled with Mw and
     coloured with the palette selected with set_palette (-pp); categorical colour scale for the cluster ID."""
-    minval = min(size)
-    maxval = max(size)
-    minscale = 20
-    maxscale = 140
-    if minval == maxval:
-        symb_size = [100 for valor in size]
-    else:
-        symb_size = [(minscale + (valor - minval) * (maxscale - minscale) / (maxval - minval)) for valor in size]
-        
+    symb_size, minval, maxval = magnitude_scale(size, 20, 140, 100)
+
     fig = baseplot(spacing, plotname)
     if str(color) == 'white':
         sc = plt.scatter(X, Y, s=symb_size, c=color, alpha=0.7, linewidth=0.5, edgecolors='black')
@@ -446,8 +464,8 @@ def circles(X, Y, size, color, plotname, label, spacing):
     plt.scatter(0.6, 0.9, s=80, c='white', linewidth=0.5, edgecolors='black')
     plt.scatter(0.7, 0.9, s=110, c='white', linewidth=0.5, edgecolors='black')
     plt.scatter(0.8, 0.9, s=140, c='white', linewidth=0.5, edgecolors='black')
-    plt.text(0.4, .95, '%.1f' % float(np.asarray(minval).ravel()[0]), fontsize=9, ha='center')
-    plt.text(0.8, .95, '%.1f' % float(np.asarray(maxval).ravel()[0]), fontsize=9, ha='center')
+    plt.text(0.4, .95, magnitude_label(minval), fontsize=9, ha='center')
+    plt.text(0.8, .95, magnitude_label(maxval), fontsize=9, ha='center')
     plt.text(0.9, .95, 'Mw', fontsize=9)
     return fig
 
@@ -561,14 +579,7 @@ def diamond_base(plotname):
 def diamond_circles(u, v, size, color, plotname, label):
     """Source type diagram with the focal mechanisms drawn as circles, size scaled with Mw and
     coloured with the palette selected with set_palette (-pp); categorical colour scale for the cluster ID."""
-    minval = min(size)
-    maxval = max(size)
-    minscale = 20
-    maxscale = 100
-    if minval == maxval:
-        symb_size = [60 for valor in size]
-    else:
-        symb_size = [(minscale + (valor - minval) * (maxscale - minscale) / (maxval - minval)) for valor in size]
+    symb_size, minval, maxval = magnitude_scale(size, 20, 100, 60)
 
     fig = diamond_base(plotname)
     if str(color) == 'white':
@@ -585,8 +596,8 @@ def diamond_circles(u, v, size, color, plotname, label):
     plt.scatter(0.85, 0.9, s=60, c='white', linewidth=0.5, edgecolors='black')
     plt.scatter(1.00, 0.9, s=80, c='white', linewidth=0.5, edgecolors='black')
     plt.scatter(1.15, 0.9, s=100, c='white', linewidth=0.5, edgecolors='black')
-    plt.text(0.55, .97, '%.1f' % float(np.asarray(minval).ravel()[0]), fontsize=9, ha='center')
-    plt.text(1.15, .97, '%.1f' % float(np.asarray(maxval).ravel()[0]), fontsize=9, ha='center')
+    plt.text(0.55, .97, magnitude_label(minval), fontsize=9, ha='center')
+    plt.text(1.15, .97, magnitude_label(maxval), fontsize=9, ha='center')
     plt.text(1.31, .97, 'Mw', fontsize=9)
     return fig
 

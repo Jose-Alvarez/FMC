@@ -476,12 +476,14 @@ The diagram uses the Kaverina et al. (1996) projection technique, used also by K
 
 *Figure 2. Classification diagram. N: Normal; N-SS: Normal - Strike-slip; SS-N: Strike-slip - Normal; SS: Strike-slip; SS-R: Strike-slip - Reverse; R-SS: Reverse - Strike-slip; R: Reverse.*
 
-The size of the symbols is proportional to the magnitude, scaled between the minimum and maximum Mw of the data, which are shown in the legend. Each vertex of the diagram shows the beach ball of the pure mechanism it represents (P, B or T axis vertical for the normal, strike-slip and reverse vertices) together with its label. `FMC` uses several flags in order to customize the plot.
+By default the symbols are scaled between the minimum and maximum Mw of the data, which are shown in the legend. Each vertex of the diagram shows the beach ball of the pure mechanism it represents (P, B or T axis vertical for the normal, strike-slip and reverse vertices) together with its label. `FMC` uses several flags in order to customize the plot.
 
 - **`-p`**: This flag activates the plotting. It must be followed by the name of the figure file that will be produced. The name used for the file (without the extension) is used as title for the plot, unless a different one is given with `-pt`.
 - **`-pd`**: This flag plots the source-type diagram of Hudson et al. (1989) (section [11](#11-the-source-type-diagram)) in the given file. The flags `-pb`, `-pc`, `-pp`, `-pa` and `-pt` also work with this diagram.
 - **`-pb`**: The focal mechanisms are drawn as beach balls instead of circles, in the diagrams of `-p` and `-pd`. The beach balls are drawn from the full moment tensor in lower-hemisphere equal-area projection (the default projection of `psmeca`), so non-double-couple components and isotropic components are also shown; their size depends on the magnitude, as for the circles. Without value, or with `-pb color`, the compressional quadrants are filled with the colour scale of `-pc` (or of the cluster number), or in black if the symbols are not coloured. With a colour name the compressional quadrants are filled with that colour, for example `-pb gray`, `-pb red` or `-pb "#1f77b4"`; this colour is also used for the reference beach balls of the vertices.
 - **`-pc`**: With this flag the user specifies the parameter that is used to fill the symbols. A color palette is produced with the range of the selected parameter values. The parameter must be numeric; otherwise `FMC` gives a warning and draws white symbols.
+- **`--color-range MIN MAX`**: Fix the colour scale of a numeric `-pc` field in both diagrams. For example, use `-pc dep --color-range 0 60` to compare depths across catalogues. This option does not apply to automatic cluster colours or a fixed `-pb` colour.
+- **`--mw-range MIN MAX`**: Fix the magnitude limits for circle areas and beach ball radii in both diagrams, for example `--mw-range 3 7`. The legend uses these limits. For both range options the limits must be finite and increasing. Values outside the limits use the nearest endpoint colour or size. All events and their numerical output are retained. Without the options, the ranges are taken from the plotted data.
 - **`-pp`**: Colour palette of the symbols coloured with `-pc` or by cluster. Any `matplotlib` palette name can be given, as in `matplotlib.pyplot.get_cmap`: for instance `viridis`, `cividis`, `inferno`, `coolwarm`, `RdBu` or `tab10`. Adding `_r` to the name reverses the palette (`viridis_r`). The names are case sensitive. `FMC.py -pp list` shows the available palettes. By default `FMC` uses `plasma_r`.
 - **`-pg`**: This flag is used to plot gridlines with the specified grid spacing (10 degrees if no value is given).
 - **`-pa`**: This flag is used to annotate the symbols with a certain parameter.
@@ -712,6 +714,7 @@ gmt end show
 ``` text
 FMC.py [infile] [-i {CMT,AR,P,PT}] [-o {CMT,P,AR,K,ALL,CUSTOM}] [-of FIELDS]
        [-p PLOTFILE] [-pd PLOTFILE] [-pb [COLOUR]] [-pc PARAM] [-pp PALETTE]
+       [--color-range MIN MAX] [--mw-range MIN MAX]
        [-pa PARAM] [-pg [SPACING]] [-pt TITLE]
        [-cm METHOD] [-ce METRIC] [-cn N] [-ci FIELDS]
        [-v] [-helpFields] [-h]
@@ -728,6 +731,8 @@ FMC.py [infile] [-i {CMT,AR,P,PT}] [-o {CMT,P,AR,K,ALL,CUSTOM}] [-of FIELDS]
 | `-pb`         | Beach balls instead of circles; `color` (default) or a fixed colour | 4.3     |
 | `-pc`         | Parameter used to colour the symbols                                | 4.3     |
 | `-pp`         | Colour palette (`plasma_r` by default); `list` shows the palettes   | 4.3     |
+| `--color-range` | Fixed numeric colour limits (MIN MAX) | 4.3 |
+| `--mw-range` | Fixed magnitude limits for symbol sizes (MIN MAX) | 4.3 |
 | `-pa`         | Parameter used to label the symbols                                 | 4.3     |
 | `-pg`         | Gridline spacing in degrees                                         | 4.3     |
 | `-pt`         | Plot title                                                          | 4.3     |
